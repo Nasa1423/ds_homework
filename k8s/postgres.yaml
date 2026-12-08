@@ -1,0 +1,87 @@
+# PostgreSQL for HW2. Lab setup: one instance, trust auth inside the
+# namespace, emptyDir storage. For production or multi-host persistence,
+# replace this with a StatefulSet/PVC or a managed PostgreSQL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-schema
+  namespace: student-19
+data:
+  01-schema.sql: |
+    CREATE TABLE IF NOT EXISTS processing_guard (id integer PRIMARY KEY);
+    INSERT INTO processing_guard VALUES (1) ON CONFLICT DO NOTHING;
+    CREATE TABLE IF NOT EXISTS processed_numbers (number bigint PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS request_history (number bigint NOT NULL, outcome text NOT NULL);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: student-19
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "student"
+            - name: POSTGRES_DB
+              value: "student"
+            # Lab only: the Service is ClusterIP and not exposed outside
+            # the namespace. Use a password/Secret for anything real.
+            - name: POSTGRES_HOST_AUTH_METHOD
+              value: "trust"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "student", "-d", "student"]
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        # emptyDir: history survives container restarts in the same Pod,
+        # but is lost when the Pod is recreated.
+        - name: data
+          emptyDir: {}
+        - name: schema
+          configMap:
+            name: postgres-schema
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: student-19
+  labels:
+    app: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

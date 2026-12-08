@@ -11,6 +11,8 @@ ENV PYTHONUNBUFFERED=1 \
     APP_PORT=38081
 
 WORKDIR /app
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY application.py webserver.py docker-entrypoint.sh /app/
 
 # The bind address comes from WEB_HOST/WEB_PORT at run time. The defaults

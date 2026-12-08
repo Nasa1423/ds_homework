@@ -6,7 +6,8 @@ metadata:
   labels:
     app: ds-hw2
 spec:
-  # The solution stores history in a local SQLite file, so one replica only.
+  # One app replica for now. PostgreSQL serializes concurrent requests with
+  # the processing_guard row, so more replicas can be added later.
   replicas: 1
   strategy:
     type: Recreate
@@ -18,11 +19,19 @@ spec:
       labels:
         app: ds-hw2
     spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U student -d student; do sleep 2; done
       containers:
         - name: web
-          # Pushed 2026-12-08; pinned by digest so the env-aware image
+          # Pushed 2026-12-08; pinned by digest so the PostgreSQL image
           # cannot be replaced by a later push of the same tag.
-          image: nasa1424/ds-hw2@sha256:860d24dd48783e976a0c2f5215c29fe2b6e3884323ffe9adc8a52cc3adbdc421
+          image: nasa1424/ds-hw2@sha256:f6aa30b3832ca5c9f03d097583ebde549252bd5efdb01c1fc35b195f01575b12
           imagePullPolicy: IfNotPresent
           env:
             - name: WEB_HOST
@@ -33,6 +42,16 @@ spec:
               value: "127.0.0.1"
             - name: APP_PORT
               value: "38081"
+            - name: DB_HOST
+              value: "postgres"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: "student"
+            - name: DB_NAME
+              value: "student"
+            - name: DB_PASSWORD
+              value: ""
           ports:
             - name: http
               containerPort: 38080
@@ -57,8 +76,6 @@ spec:
               cpu: 500m
               memory: 256Mi
       volumes:
-        # history.db and application.log live here.
-        # emptyDir means the history is lost when the pod is replaced;
-        # switch to a PVC if persistence is required.
+        # application.log lives here; history is in PostgreSQL.
         - name: data
           emptyDir: {}
