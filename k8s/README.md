@@ -42,16 +42,17 @@ curl -sS -X POST http://127.0.0.1:28080/increment \
 
 ## Push
 
-Ранее в Docker Hub был запушен образ:
+Образ `nasa1424/ds-hw2:env-bind` запушен в Docker Hub:
 
 ```
-nasa1424/ds-hw2:1568ad0
-sha256:7052414f53d00a9c4ba133147b37ca038e049cbf58d7e7a5e1d1addcf9c50ee1
+nasa1424/ds-hw2:env-bind
+sha256:860d24dd48783e976a0c2f5215c29fe2b6e3884323ffe9adc8a52cc3adbdc421
 ```
 
-Он собран до появления `WEB_HOST` и использует старую правку через `sed`.
-После изменения `webserver.py` нужно собрать и запушить новый тег, например
-`nasa1424/ds-hw2:env-bind`, и обновить `image:` в `deployment.yaml`.
+Ранее был запушен `nasa1424/ds-hw2:1568ad0`
+(`sha256:7052414f...`); он собран до появления `WEB_HOST` и использует
+старую правку через `sed`. Текущий `deployment.yaml` ссылается на
+`env-bind`, закреплённый по digest.
 
 ## Kubernetes
 
@@ -59,6 +60,15 @@ sha256:7052414f53d00a9c4ba133147b37ca038e049cbf58d7e7a5e1d1addcf9c50ee1
 
 ```text
 http://172.16.2.58
+```
+
+Редеплой:
+
+```sh
+kubectl apply -f k8s/deployment.yaml
+kubectl -n student-19 rollout status deploy/ds-hw2
+kubectl -n student-19 get pod -l app=ds-hw2 \
+  -o jsonpath='{.items[0].spec.containers[0].image}{"\n"}'
 ```
 
 Проверка:
@@ -101,7 +111,6 @@ curl -sS -X POST http://127.0.0.1:18080/increment \
   Сбросить историю: `kubectl -n student-19 delete pod -l app=ds-hw2`.
 - Один реплика и стратегия `Recreate`: несколько реплик с SQLite дадут разные
   истории и несогласованные ответы.
-- `deployment.yaml` сейчас ссылается на старый образ `1568ad0`. Пока новый
-  образ не собран и не запушен, переменные `WEB_*`/`APP_*` в манифесте
-  задаются, но старый образ их не читает; он всё ещё работает благодаря
-  прежней `sed`-правке.
+- `deployment.yaml` закреплён на digest `env-bind`. После пересборки образа
+  обнови digest (или тег) в манифесте; иначе кластер продолжит запускать
+  старый образ.
