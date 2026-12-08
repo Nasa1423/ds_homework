@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ds-hw2
+  namespace: student-19
+  labels:
+    app: ds-hw2
+spec:
+  # The solution stores history in a local SQLite file, so one replica only.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ds-hw2
+  template:
+    metadata:
+      labels:
+        app: ds-hw2
+    spec:
+      containers:
+        - name: web
+          image: nasa1424/ds-hw2:1568ad0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 38080
+          readinessProbe:
+            tcpSocket:
+              port: 38080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 38080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        # history.db and application.log live here.
+        # emptyDir means the history is lost when the pod is replaced;
+        # switch to a PVC if persistence is required.
+        - name: data
+          emptyDir: {}

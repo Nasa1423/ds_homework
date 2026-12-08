@@ -1,0 +1,22 @@
+# Draft. Do not apply until the teacher installs an Ingress controller.
+# Replace ingressClassName/host with the values the course provides.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ds-hw2
+  namespace: student-19
+  labels:
+    app: ds-hw2
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: hw2.student-19.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ds-hw2
+                port:
+                  number: 80

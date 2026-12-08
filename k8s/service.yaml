@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ds-hw2
+  namespace: student-19
+  labels:
+    app: ds-hw2
+spec:
+  selector:
+    app: ds-hw2
+  # External IP of node-19 (the VM that carries student-19); port 80 is served
+  # by kube-proxy on that node. The master IP 172.16.2.88:80 is not reachable.
+  externalIPs:
+    - 172.16.2.58
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
