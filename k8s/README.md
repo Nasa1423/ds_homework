@@ -2,20 +2,37 @@
 
 Исходник: `service/` (SQLite-версия из `ds_homework`).
 
-## Сборка
+## Настройки
 
-Образ собран из коммита `1568ad0` (HEAD в `ds_homework`) плюс добавляемые
-`Dockerfile` и `docker-entrypoint.sh`:
+Адрес и порты задаются переменными окружения:
+
+| Переменная | По умолчанию | В контейнере |
+|---|---|---|
+| `WEB_HOST` | `127.0.0.1` | `0.0.0.0` |
+| `WEB_PORT` | `38080` | `38080` |
+| `APP_HOST` | `127.0.0.1` | `127.0.0.1` |
+| `APP_PORT` | `38081` | `38081` |
+
+`webserver.py` и `application.py` читают их при старте. Локальный запуск без
+переменных сохраняет прежнее поведение: оба процесса слушают `127.0.0.1`.
+Если меняешь `WEB_PORT`, обнови `containerPort` в `deployment.yaml`;
+`EXPOSE` в `Dockerfile` — только документация.
+
+## Сборка
 
 ```sh
 cd service
-docker build --build-arg GIT_COMMIT=1568ad0 -t nasa1424/ds-hw2:1568ad0 .
+docker build --build-arg GIT_COMMIT="$(git rev-parse --short HEAD)" \
+  -t nasa1424/ds-hw2:env-bind .
 ```
+
+`WEB_HOST=0.0.0.0` уже задан в `Dockerfile`, поэтому контейнер доступен
+снаружи без правки исходника.
 
 Локальная проверка без Kubernetes:
 
 ```sh
-docker run --rm -p 28080:38080 nasa1424/ds-hw2:1568ad0
+docker run --rm -p 28080:38080 nasa1424/ds-hw2:env-bind
 curl -sS -X POST http://127.0.0.1:28080/increment \
   -H 'Content-Type: application/json' -d '{"number":5}'
 ```
@@ -25,12 +42,16 @@ curl -sS -X POST http://127.0.0.1:28080/increment \
 
 ## Push
 
-Образ запушен в публичный Docker Hub:
+Ранее в Docker Hub был запушен образ:
 
 ```
 nasa1424/ds-hw2:1568ad0
 sha256:7052414f53d00a9c4ba133147b37ca038e049cbf58d7e7a5e1d1addcf9c50ee1
 ```
+
+Он собран до появления `WEB_HOST` и использует старую правку через `sed`.
+После изменения `webserver.py` нужно собрать и запушить новый тег, например
+`nasa1424/ds-hw2:env-bind`, и обновить `image:` в `deployment.yaml`.
 
 ## Kubernetes
 
@@ -80,5 +101,7 @@ curl -sS -X POST http://127.0.0.1:18080/increment \
   Сбросить историю: `kubectl -n student-19 delete pod -l app=ds-hw2`.
 - Один реплика и стратегия `Recreate`: несколько реплик с SQLite дадут разные
   истории и несогласованные ответы.
-- Веб-сервер в образе пересобран с `0.0.0.0:38080` (в исходнике был
-  `127.0.0.1`, с ним Service не смог бы достучаться).
+- `deployment.yaml` сейчас ссылается на старый образ `1568ad0`. Пока новый
+  образ не собран и не запушен, переменные `WEB_*`/`APP_*` в манифесте
+  задаются, но старый образ их не читает; он всё ещё работает благодаря
+  прежней `sed`-правке.

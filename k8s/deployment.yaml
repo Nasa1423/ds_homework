@@ -20,8 +20,19 @@ spec:
     spec:
       containers:
         - name: web
+          # NOTE: 1568ad0 was built before WEB_HOST support. Rebuild and push
+          # a new tag from the env-aware commit before relying on these vars.
           image: nasa1424/ds-hw2:1568ad0
           imagePullPolicy: IfNotPresent
+          env:
+            - name: WEB_HOST
+              value: "0.0.0.0"
+            - name: WEB_PORT
+              value: "38080"
+            - name: APP_HOST
+              value: "127.0.0.1"
+            - name: APP_PORT
+              value: "38081"
           ports:
             - name: http
               containerPort: 38080

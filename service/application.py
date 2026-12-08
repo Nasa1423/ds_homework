@@ -1,9 +1,12 @@
 import json
 import logging
+import os
 import sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 MAX_NUMBER = 1_000_000
+APP_HOST = os.environ.get("APP_HOST", "127.0.0.1")
+APP_PORT = int(os.environ.get("APP_PORT", "38081"))
 logging.basicConfig(filename="application.log", level=logging.ERROR)
 
 
@@ -55,6 +58,6 @@ if __name__ == "__main__":
         "CREATE TABLE IF NOT EXISTS history (number INTEGER NOT NULL, outcome TEXT NOT NULL)"
     )
     try:
-        HTTPServer(("127.0.0.1", 38081), ApplicationHandler).serve_forever()
+        HTTPServer((APP_HOST, APP_PORT), ApplicationHandler).serve_forever()
     finally:
         database.close()
